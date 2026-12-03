@@ -1,0 +1,96 @@
+data:
+  class_path: pl_modules.DataModule
+  init_args:
+    slice_dataset: data.CmrxReconSliceDataset
+    data_path: /data0/wuyou/cmr24_h5
+    challenge: multicoil
+    data_balancer:
+      class_path: data.BalanceSampler
+      init_args: 
+        ratio_dict: {
+          'T1map': 2, 'T2map': 6, 'cine_lax': 2, 'cine_sax': 1, 
+          'cine_lvot': 6, 'aorta_sag': 1, 'aorta_tra': 1,'tagging': 1 
+        }
+    train_transform:
+      class_path: data.CmrxReconDataTransform
+      init_args:
+        mask_func:
+          class_path: data.CmrxRecon24MaskFunc
+          init_args:
+            num_low_frequencies: 
+            - 16
+            num_adj_slices: &num_adj_slices 5
+            mask_path: /data0/wuyou/cmr24_h5/mask/mask_radial.h5
+        uniform_resolution: null
+        use_seed: false
+    val_transform:
+      class_path: data.CmrxReconDataTransform
+      init_args:
+        mask_func:
+          class_path: data.CmrxRecon24MaskFunc
+          init_args:
+            num_low_frequencies: 
+            - 16
+            num_adj_slices: *num_adj_slices
+            mask_path: /data0/wuyou/cmr24_h5/mask/mask_radial.h5
+        uniform_resolution: null
+        use_seed: true
+    combine_train_val: false
+    num_adj_slices: *num_adj_slices
+    batch_size: 1
+    distributed_sampler: true
+    use_dataset_cache_file: false
+
+# dataset specific settings
+seed_everything: 42
+model:
+  class_path: pl_modules.varnet_module.VarNetModule
+  init_args:
+    num_cascades: 12
+    num_adj_slices: 5
+    chans: 32
+    pools: 4
+    sens_chans: 8
+    sens_pools: 4
+    mask_center: true
+    use_checkpoint: false
+    num_log_images: 16
+    gamma: 0.5
+    lr: 0.0002
+    lr_step_size: 11
+    lr_gamma: 0.1
+    weight_decay: 0.01
+
+trainer:
+  accelerator: gpu
+  strategy:
+    class_path: lightning.pytorch.strategies.DDPStrategy
+    init_args:
+      find_unused_parameters: true
+  devices: 1
+  num_nodes: 1
+  max_epochs: 12
+  limit_train_batches: 0.1
+  limit_val_batches: 0.2
+  precision: bf16-mixed
+  gradient_clip_val: 0.01
+  use_distributed_sampler: false
+  callbacks:
+    - class_path: lightning.pytorch.callbacks.ModelCheckpoint
+      init_args:
+        monitor: val_metrics/ssim
+        mode: max
+        save_top_k: 1
+        save_last: true
+        filename: "best-epoch{epoch:02d}-step{step}-ssim{val_metrics/ssim:.8f}"
+        auto_insert_metric_name: false
+  logger:
+    class_path: lightning.pytorch.loggers.WandbLogger
+    init_args:
+      save_dir: exp/varnet_k2_93m_24
+      project: cmrxrecon2024_cine_varnet_k2_93m_24
+      mode: offline
+      name: varnet_k2_93m_24
+      tags: [cmrxrecon2024, cine, varnet, k2-plug, seed42]
+
+seed_everything: 42

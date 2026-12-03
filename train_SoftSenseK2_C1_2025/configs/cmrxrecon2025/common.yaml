@@ -1,0 +1,100 @@
+# Matched CMRxRecon2025 Cine pilot settings shared by the K=1 and K=2 arms.
+# Compose after configs/base.yaml, then append exactly one arm config
+# (k1.yaml or k2.yaml). The PromptMR+ architecture is repeated here so the K=1
+# arm never inherits the `soft-sense-k2` metadata from the generic model file.
+seed_everything: 42
+
+data:
+  class_path: pl_modules.CmrxRecon2025DataModule
+  init_args:
+    data_path: /data0/PromptMR_new/data/cmrxrecon2025_cine_confirmatory
+    challenge: multicoil
+    train_transform:
+      class_path: data.CmrxRecon2025DataTransform
+      init_args:
+        num_adj_slices: 5
+    val_transform:
+      class_path: data.CmrxRecon2025DataTransform
+      init_args:
+        num_adj_slices: 5
+    schedule_path: /data0/PromptMR_new/data/cmrxrecon2025_cine_confirmatory/manifests/train_schedule_seed42.jsonl
+    val_conditions:
+      - "Uniform:16"
+      - "ktGaussian:16"
+      - "ktRadial:16"
+    val_ranking_only: true
+    val_one_volume_per_subject: true
+    batch_size: 1
+    num_workers: 4
+    num_adj_slices: 5
+
+trainer:
+  accelerator: gpu
+  strategy:
+    class_path: lightning.pytorch.strategies.DDPStrategy
+    init_args:
+      find_unused_parameters: true
+  devices: 1
+  num_nodes: 1
+  max_epochs: 12
+  precision: bf16-mixed
+  gradient_clip_val: 0.01
+  use_distributed_sampler: false
+  callbacks:
+    - class_path: lightning.pytorch.callbacks.ModelCheckpoint
+      init_args:
+        monitor: val_metrics/ssim
+        mode: max
+        save_top_k: 1
+        save_last: true
+        filename: "best-epoch{epoch:02d}-step{step}-ssim{val_metrics/ssim:.8f}"
+        auto_insert_metric_name: false
+        verbose: true
+  logger:
+    class_path: lightning.pytorch.loggers.WandbLogger
+    init_args:
+      save_dir: exp/cmrxrecon2025-cine-k2-92m
+      project: cmrxrecon2025_cine_k2_92m
+      mode: offline
+      name: train_2025_k2_92m
+      tags:
+        - cmrxrecon2025
+        - cine
+        - pilot
+        - matched-comparison
+        - seed42
+        - precision-gated
+        - two-gpu-ddp
+
+model:
+  class_path: pl_modules.PromptMrModule
+  init_args:
+    num_cascades: 12
+    num_adj_slices: 5
+    n_feat0: 48
+    feature_dim: [72, 96, 120]
+    prompt_dim: [24, 48, 72]
+    sens_n_feat0: 24
+    sens_feature_dim: [36, 48, 60]
+    sens_prompt_dim: [12, 24, 36]
+    len_prompt: [5, 5, 5]
+    prompt_size: [64, 32, 16]
+    n_enc_cab: [2, 3, 3]
+    n_dec_cab: [2, 2, 3]
+    n_skip_cab: [1, 1, 1]
+    n_bottleneck_cab: 3
+    no_use_ca: false
+    learnable_prompt: false
+    adaptive_input: true
+    n_buffer: 4
+    n_history: 11
+    use_sens_adj: true
+    use_coil_context: true
+    sens_update_after: []
+    lr: 0.0002
+    weight_decay: 0.01
+    lr_step_size: 11
+    lr_gamma: 0.1
+    use_checkpoint: false
+
+ckpt_path: null

@@ -1,0 +1,22 @@
+# Soft-SENSE comparison arm: two maps with the preregistered C1 penalties.
+model:
+  class_path: pl_modules.PromptMrModule
+  init_args:
+    use_coil_context: true
+    num_sense_maps: 2
+    sens_update_after: []
+    soft_sense_norm_reg_weight: 0.001
+    soft_sense_tv_reg_weight: 0.0001
+    soft_sense_map2_energy_weight: 0.0001
+    soft_sense_orth_reg_weight: 0.00005
+    soft_sense_component2_weight: 0.00005
+
+trainer:
+  logger:
+    init_args:
+      tags:
+        - cmrxrecon2025
+        - cine
+        - soft-sense-k2
+        - coil-context-sme
+        - c1

@@ -1,0 +1,14 @@
+# 225M depth ablation arm (CMRxRecon2025 pipeline).
+#
+# Must be passed as the LAST --config. It only overrides what is needed:
+#   num_cascades: 12 -> 22          (deepen)
+#   feature_dim: [72,96,120] -> [72,96,168]   (widen the last level, to reach ~223M)
+#
+# NOTE: the architecture for this pipeline lives in configs/cmrxrecon2025/common.yaml.
+# configs/model/pmr-plus.yaml belongs to the 2024 pipeline and is NEVER loaded here
+# (that mistake produced the 2026-11-10 "big225m" run: 12 layers, 95.7M, silent).
+model:
+  class_path: pl_modules.PromptMrModule
+  init_args:
+    num_cascades: 22
+    feature_dim: [72, 96, 168]
